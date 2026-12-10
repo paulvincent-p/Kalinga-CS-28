@@ -1,0 +1,93 @@
+"""Brevo and provider selection for the email service (all HTTP calls are mocked)."""
+import unittest
+from unittest import mock
+
+import requests
+
+from services.email import (BrevoEmailService, EmailProvider, EmailService, EmailServiceError,
+                            ResendEmailService, get_email_service)
+from tests.base import AppTestCase
+
+
+def fake_response(payload, status=200):
+    response = mock.Mock()
+    response.json.return_value = payload
+    response.status_code = status
+    if status >= 400:
+        response.raise_for_status.side_effect = requests.HTTPError("bad", response=response)
+    return response
+
+
+class TestBrevoAndProviderChoice(AppTestCase):
+    @mock.patch("services.email.requests.post")
+    def test_brevo_request_shape(self, post):
+        post.return_value = fake_response({"messageId": "<1@brevo>"})
+        service = BrevoEmailService(api_key="xkeysib-1", sender="me@example.test")
+        result = service.send(["a@example.test", "b@example.test"], "Hi", "<p>x</p>")
+        self.assertEqual(result, {"status": "sent", "count": 2})
+        call = post.call_args
+        self.assertEqual(call.args[0], "https://api.brevo.com/v3/smtp/email")
+        self.assertEqual(call.kwargs["headers"]["api-key"], "xkeysib-1")
+        body = call.kwargs["json"]
+        self.assertEqual(body["sender"]["email"], "me@example.test")
+        self.assertEqual(body["to"], [{"email": "a@example.test"}, {"email": "b@example.test"}])
+        self.assertEqual((body["subject"], body["htmlContent"]), ("Hi", "<p>x</p>"))
+
+    @mock.patch("services.email.requests.post")
+    def test_brevo_needs_both_key_and_sender(self, post):
+        for key, sender in (("", "me@example.test"), ("k", "")):
+            service = BrevoEmailService(api_key=key, sender=sender)
+            self.assertFalse(service.enabled)
+            self.assertEqual(service.send(["a@example.test"], "Hi", "x")["status"], "skipped")
+        post.assert_not_called()
+        self.assertIn("EMAIL_FROM", BrevoEmailService(api_key="k", sender="").describe()["hint"])
+        self.assertIn("BREVO_API_KEY", BrevoEmailService(api_key="", sender="").describe()["hint"])
+
+    @mock.patch("services.email.requests.post")
+    def test_error_text_comes_from_the_provider(self, post):
+        post.return_value = fake_response({"message": "Sender not valid"}, status=400)
+        with self.assertRaises(EmailServiceError) as info:
+            BrevoEmailService(api_key="k", sender="me@example.test").send(["a@example.test"], "H", "x")
+        self.assertIn("HTTP 400", str(info.exception))
+        self.assertIn("Sender not valid", str(info.exception))
+        self.assertNotIn("xkeysib", str(info.exception))
+
+    def test_provider_choice_from_environment(self):
+        with mock.patch.dict("os.environ", {"BREVO_API_KEY": "k"}, clear=True):
+            self.assertIsInstance(get_email_service(), BrevoEmailService)
+        with mock.patch.dict("os.environ", {"EMAIL_PROVIDER": "resend", "BREVO_API_KEY": "k"}, clear=True):
+            self.assertIsInstance(get_email_service(), ResendEmailService)
+        with mock.patch.dict("os.environ", {}, clear=True):
+            self.assertIsInstance(get_email_service(), ResendEmailService)
+            self.assertFalse(get_email_service().enabled)
+
+    def test_providers_share_a_base_class_and_override_deliver(self):
+        for provider in (BrevoEmailService, ResendEmailService):
+            self.assertTrue(issubclass(provider, EmailProvider))
+            self.assertIsNot(provider._deliver, EmailProvider._deliver)
+        with self.assertRaises(NotImplementedError):
+            EmailProvider(api_key="k", sender="s")._deliver([], "s", "h")
+        self.assertIs(EmailService, ResendEmailService)
+
+    def test_key_is_not_exposed(self):
+        service = BrevoEmailService(api_key="secret-key", sender="me@example.test")
+        self.assertNotIn("secret-key", repr(service.describe()))
+
+
+class TestScheduleNoticeUsesBrevo(AppTestCase):
+    @mock.patch("routes.payouts.check_payout_date", return_value={"ok": True})
+    @mock.patch("services.email.requests.post")
+    def test_creating_a_schedule_emails_the_barangay_officials(self, post, _check):
+        post.return_value = mock.Mock()
+        env = {"BREVO_API_KEY": "k", "EMAIL_FROM": "me@example.test"}
+        with mock.patch.dict("os.environ", env, clear=True):
+            response = self.admin_client().post("/payouts/new", data={
+                "barangay_id": self.ids["a"], "period_label": "2027 Q2", "payout_date": "2027-06-01",
+                "monthly_rate": "1000.00", "months_covered": "3", "status": "Scheduled"},
+                follow_redirects=True)
+        self.assertIn(b"emailed to 1", response.data)
+        self.assertEqual(post.call_args.kwargs["json"]["to"], [{"email": "official@example.test"}])
+
+
+if __name__ == "__main__":
+    unittest.main()

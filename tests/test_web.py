@@ -335,6 +335,10 @@ class TestOtherPages(AppTestCase):
 
     def test_architecture_pipeline_compare_pages(self):
         self.assertEqual(self.app.test_client().get("/architecture").status_code, 200)
+        architecture = self.app.test_client().get("/architecture").get_data(as_text=True)
+        self.assertIn('id="theme-toggle"', architecture)
+        self.assertIn('kalinga-architecture-theme', architecture)
+        self.assertIn(':root[data-theme="dark"]', architecture)
         client = self.admin_client()
         self.assertIn(b"Pipeline diagram", client.get("/pipeline").data)
         self.assertEqual(client.get("/compare").status_code, 200)

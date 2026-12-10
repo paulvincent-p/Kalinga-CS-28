@@ -3,17 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta id="architecture-color-scheme" name="color-scheme" content="light dark">
 <title>System Architecture | KALINGA</title>
+<script>
+(function () {
+  var theme = null;
+  try { theme = localStorage.getItem("kalinga-architecture-theme"); } catch (e) {}
+  if (theme !== "light" && theme !== "dark") {
+    theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  document.documentElement.dataset.theme = theme;
+})();
+</script>
 <style>
 :root{--bg:#f5f5f5;--surface:#fff;--border:#d3d6da;--text:#111;--muted:#45494e;--heading:#111;--blue:#003b7a;--blue-tint:#e7eef6;--yellow:#ffb900;--red:#ce1126;
 --live-bg:#003b7a;--live-ink:#fff;--inactive-bg:#ffb900;--inactive-ink:#111;--sim-ink:#173b60;--plan-ink:#45494e;--link:#003b7a}
+:root[data-theme="dark"]{--bg:#111827;--surface:#1f2937;--border:#465266;--text:#e5e7eb;--muted:#bdc5cf;--heading:#f8fafc;--blue:#79aef4;--blue-tint:#26394f;--yellow:#ffd166;--red:#ff7a87;
+--live-bg:#1d5f9e;--live-ink:#fff;--inactive-bg:#ffd166;--inactive-ink:#242424;--sim-ink:#b9d6f4;--plan-ink:#bdc5cf;--link:#93c5fd}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.55 "Segoe UI","Noto Sans",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);overflow-wrap:break-word}
 main{max-width:1080px;margin:0 auto;padding:24px clamp(16px,4vw,40px) 64px;display:grid;gap:20px}
 h1{font-size:clamp(1.5rem,1.1rem + 1.6vw,2rem);margin:0 0 8px;color:var(--heading)}
 h2{font-size:1.25rem;margin:0 0 12px;color:var(--heading)}h3{font-size:1rem;margin:0 0 6px;color:var(--heading)}
 a{color:var(--link)}.card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:clamp(16px,3vw,24px);min-width:0}
+.header-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.theme-toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:700 0.875rem/1.2 "Segoe UI",Arial,sans-serif;cursor:pointer}
+.theme-toggle:hover{border-color:var(--blue)}
+.theme-icon{font-size:1.1rem;line-height:1}
 .lede{color:var(--muted);margin:0 0 12px}.legend{display:flex;flex-wrap:wrap;gap:10px 18px;margin:0;padding:0;list-style:none}
 .tag{display:inline-block;padding:2px 10px;border-radius:12px;font-size:.8125rem;font-weight:700;border:1px solid transparent}
 .live{background:var(--live-bg);color:var(--live-ink)}.inactive{background:var(--inactive-bg);color:var(--inactive-ink)}
@@ -27,14 +43,20 @@ a{color:var(--link)}.card{background:var(--surface);border:1px solid var(--borde
 .arrow{align-self:center;color:var(--muted)}ol{margin:0;padding-left:22px}li{margin-bottom:4px}
 .back{display:inline-flex;align-items:center;min-height:44px;padding:0;font-weight:600}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px;box-shadow:0 0 0 4px var(--yellow);border-radius:4px}
-@media (max-width:700px){.arrow{display:none}.link{padding-bottom:6px}}
-@media print{.back{display:none}body{background:#fff;color:#000}}
+@media (max-width:700px){.arrow{display:none}.link{padding-bottom:6px}.header-row{flex-wrap:wrap}.theme-toggle{margin-left:auto}}
+@media print{.back,.theme-toggle{display:none}body{background:#fff;color:#000}}
 </style>
 </head>
 <body>
 <main>
 <header class="card">
-  {% if in_app %}<a class="back" href="{{ url_for('dashboard.index') }}">Back to the system</a>{% endif %}
+  <div class="header-row">
+    {% if in_app %}<a class="back" href="{{ url_for('dashboard.index') }}">Back to the system</a>{% endif %}
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
+      <span class="theme-icon" aria-hidden="true">&#9789;</span>
+      <span class="theme-label">Dark mode</span>
+    </button>
+  </div>
   <h1>System Architecture</h1>
   <p class="lede">KALINGA. A Flask and SQLite web system that helps staff and barangay officials keep beneficiary records, schedule pension payouts, record claims without duplicates, find unclaimed pensions and print payout reports. It records claims only and never moves money.</p>
   <ul class="legend" aria-label="Status legend">
@@ -140,5 +162,31 @@ a{color:var(--link)}.card{background:var(--surface);border:1px solid var(--borde
   <p class="lede">Not built yet: SMS notices, QR code lookup, CSV or Excel export of reports, a server database such as Postgres, and a link to an official government database.</p>
 </section>
 </main>
+<script>
+(function () {
+  var button = document.getElementById("theme-toggle");
+  var icon = button.querySelector(".theme-icon");
+  var label = button.querySelector(".theme-label");
+  var colorScheme = document.getElementById("architecture-color-scheme");
+
+  function render(theme) {
+    var dark = theme === "dark";
+    document.documentElement.dataset.theme = theme;
+    button.setAttribute("aria-pressed", String(dark));
+    button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    icon.innerHTML = dark ? "&#9728;" : "&#9789;";
+    label.textContent = dark ? "Light mode" : "Dark mode";
+    colorScheme.setAttribute("content", theme);
+  }
+
+  var theme = document.documentElement.dataset.theme || "light";
+  render(theme);
+  button.addEventListener("click", function () {
+    theme = theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("kalinga-architecture-theme", theme); } catch (e) {}
+    render(theme);
+  });
+})();
+</script>
 </body>
 </html>

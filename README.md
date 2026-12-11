@@ -2,9 +2,9 @@
 
 A Flask and SQLite web system that helps MSWDO staff and barangay officials track senior citizen pension beneficiaries, schedule payouts, record claims without duplicates, and find unclaimed pensions. CS-28, ELEC4 (Python), SY 2026-2027.
 
-**Live URL:** [ADD: paste your Render address here, for example https://your-service.onrender.com] (hosting notes in [Deployment](#deployment)).
+**Live URL:** https://pension-payout-tracker-kavx.onrender.com (hosting notes in [Deployment](#deployment)).
 
-## Problem statement, objectives and intended users
+## 2. Problem statement, objectives and intended users
 
 **Problem.** Social welfare offices list pension beneficiaries on paper, so missed payouts and duplicate claims are hard to catch.
 
@@ -26,7 +26,7 @@ A Flask and SQLite web system that helps MSWDO staff and barangay officials trac
 
 The system records claims only. It does not transfer money and it is not an official government platform.
 
-## Features
+## 3. Features
 
 - **Beneficiary records.** Register, edit, search, filter, deactivate with a reason, and delete records that were never paid. Duplicate numbers are blocked.
 - **Eligibility checklist.** Indigent, frail or sickly or with a disability, no pension, and a validation date. Eligibility is worked out automatically with the age rule (60 or older).
@@ -71,7 +71,7 @@ Taken from the running system with the sample data.
 - **Appearance.** All roles use light page backgrounds and black text; the layout does not switch to a dark theme based on device settings.
 - **Checked in a real browser.** Every main page was tested at 12 widths from 320 px to 1440 px for the admin, barangay official and senior citizen roles, with no sideways scrolling at any of them.
 
-## Tech stack
+## 4. Tech stack
 
 | Part | Choice |
 | --- | --- |
@@ -92,7 +92,7 @@ Taken from the running system with the sample data.
 | certifi, charset-normalizer, idna, urllib3 | 2026.11.20, 3.5.3, 3.20, 2.8.0 | Installed with requests |
 | gunicorn | 27.0.1 | Production server on Render |
 
-## System architecture
+## 5. System architecture
 
 Open the architecture page at `/architecture` in the running system, or open [`docs/architecture.html`](docs/architecture.html) in a browser.
 
@@ -110,7 +110,7 @@ flowchart TB
   S -->|HTTPS| X3["Resend email"]
 ```
 
-## Pipeline
+## 6. Pipeline
 
 Full description: [`docs/pipeline.md`](docs/pipeline.md). The Pipeline page in the system shows the last run for every stage.
 
@@ -139,7 +139,7 @@ flowchart LR
 
 Run it: `python -m pipeline.run` (uses `data/raw/beneficiaries_import_sample.csv`) or `python -m pipeline.run path/to/file.csv`.
 
-## Course topics map
+## 7. Course topics map
 
 | Topic | Where it is used |
 | --- | --- |
@@ -162,7 +162,7 @@ Run it: `python -m pipeline.run` (uses `data/raw/beneficiaries_import_sample.csv
 | Using a REST API from a page | `static/js/dashboard-api.js` reads `GET /api/reports/summary` with `fetch` and updates the dashboard figures |
 | Git and GitHub | Your group's repository (branches, pull requests, commits per member) |
 
-## RESTful API
+## 8. RESTful API
 
 Base path `/api`. Sign in first with `POST /api/auth/login`; the response sets a session cookie that the REST client keeps. Bodies and responses are JSON. Money is in whole centavos. Every error has the same shape: `{"error": "message"}`, plus `"fields": {...}` for invalid input. Status codes: 200 OK, 201 created, 204 deleted, 400 invalid input, 401 not signed in, 403 wrong role or barangay, 404 not found, 409 conflict (duplicate or in use), 502 external service down.
 
@@ -202,7 +202,7 @@ The JSON API relies on `SameSite=Lax` session cookies instead of form tokens, so
 
 All 25 endpoints were called over HTTP against a running copy of the system (sign-in, every create, read, update and delete, the role and barangay limits, error cases, and the pipeline). The only call that could not be completed in that check was `GET /api/holidays/<year>`, which needs internet access to Nager.Date. It returns `502` when the holiday service cannot be reached.
 
-## External APIs
+## 9. External APIs
 
 | API | Link | Purpose | Key |
 | --- | --- | --- | --- |
@@ -214,7 +214,7 @@ No payment provider is used because the system never handles money. The external
 
 Email setup in short: verify a sender in Brevo, create an API key, set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY` and `EMAIL_FROM` on Render, add an email address to a barangay official under Accounts, then create a payout schedule for that barangay. The full steps are in [`DEPLOY_RENDER.md`](DEPLOY_RENDER.md).
 
-## Installation and run
+## 10. Installation and run
 
 ```bash
 # 1. Virtual environment
@@ -241,7 +241,7 @@ Open http://127.0.0.1:5000. This system needs the Flask server, so `python -m ht
 
 Python 3.11 or newer is required. `gunicorn` installs on Windows but only runs on Linux or macOS, so use `python app.py` locally.
 
-## Environment variables
+## 11. Environment variables
 
 A blank value in `.env` means "not set", so the default is used.
 
@@ -261,7 +261,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `NAGER_API_BASE`, `PSGC_API_BASE` | Base URLs of the external APIs |
 | `EMAIL_PROVIDER`, `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `RESEND_API_KEY` | Email notices (optional). See `DEPLOY_RENDER.md` for the Brevo steps |
 
-## Database setup and sample data
+## 12. Database setup and sample data
 
 Tables are created from `database/schema.sql` when the app starts. If you used an earlier database file, run `python -m scripts.seed --reset` to rebuild it.
 
@@ -301,7 +301,7 @@ The test logins above apply to `python -m scripts.seed` on your own computer. On
 
 The sample CSV with 32 rows is `data/raw/beneficiaries_import_sample.csv`. Change the passwords before using the system for anything real.
 
-## Testing
+## 13. Testing
 
 ```bash
 python -m unittest discover -s tests -v
@@ -309,9 +309,9 @@ python -m unittest discover -s tests -v
 
 149 tests cover validators, the calculator, models, claim rules, carry-over, representative and next-of-kin claims, every pipeline stage (including negative and boundary cases), the full pipeline run, web pages and roles, the REST API (status codes and error format), the mocked external APIs (success, failure and cache), Brevo and Resend, bootstrap and the sample-data minimums. Every custom exception is raised and caught in at least one `assertRaises` test. `tests/test_hardening.py` covers blank environment values, empty passwords and the exceptions, `tests/test_dashboard_api.py` covers the dashboard's use of the API, and `tests/test_slop_contract.py` holds the claim rules as a contract that can also be run against another implementation (see the comparison section). The latest output is saved in [`docs/test-results.txt`](docs/test-results.txt).
 
-Test run screenshot: [ADD: take a screenshot of your terminal after `python -m unittest discover -s tests -v` and save it as `docs/screenshots/test-run.png`, then replace this line with `![Test run](docs/screenshots/test-run.png)`].
+Test run screenshot: ![Test run](docs/screenshots/test-run.png)
 
-## Deployment
+## 14. Deployment
 
 Platform: Render (free web service). Steps and free-tier limits are in [`DEPLOY_RENDER.md`](DEPLOY_RENDER.md).
 
@@ -321,7 +321,7 @@ Platform: Render (free web service). Steps and free-tier limits are in [`DEPLOY_
 - The live database must hold the sample data. Set `LOAD_DEMO_DATA=1` and the three `BOOTSTRAP_*` passwords on Render so there are 20 accounts for each role.
 - After deploying, test a claim, the pipeline upload and each external API on the live URL. Live check: [ADD: date and result].
 
-## AI Slop vs. engineered comparison
+## 15. AI Slop vs. engineered comparison
 
 **Interface.** The before-and-after screenshots are in `static/compare/` and appear on the `/compare` page. The "before" images show the first interface version generated for this system, and the "after" images show the KALINGA design.
 
@@ -343,11 +343,10 @@ Platform: Render (free web service). Steps and free-tier limits are in [`DEPLOY_
 | External APIs | Timeouts, error handling, caching and a switch-off when no key is set | `tests/test_services.py`, `tests/test_brevo.py` |
 | Responsiveness | No sideways scrolling from 320 px to 1440 px | see [Design](#design) |
 
-**First draft versus engineered code.** [ADD: the result of running `CLAIM_IMPL=ai_slop.claim_adapter python -m unittest tests.test_slop_contract -v` against your unreviewed one-prompt draft kept in `ai-slop/`, with the tests it fails]. The steps are in [`docs/ai-slop-comparison.md`](docs/ai-slop-comparison.md).
 
-## AI usage disclosure
+## 16. AI usage disclosure
 
-Claude (Anthropic) drafted the code, tests and documents for this system, and then ran and tested them. The team customized the interface (KALINGA name, logo, colors, photos and the comparison screenshots). The unit tests were executed, and the external APIs were tested with mocks only. [ADD: any other AI tools your group used, what each member reviewed or changed, and which parts each member can explain without AI help].
+Claude (Anthropic) drafted the code, tests and documents for this system, and then ran and tested them. The team customized the interface (KALINGA name, logo, colors, photos and the comparison screenshots). The unit tests were executed, and the external APIs were tested with mocks only. The team also used Copilot for minor tweaks and polishes
 
 ## Image references
 
@@ -361,10 +360,10 @@ The KALINGA logo image is `static/images/kalinga-logo.png` (provided by the proj
 
 Photo licenses and credits: [ADD: confirm the license for each photo above and write the credit here].
 
-## Contributors
+## 17. Contributors
 
 | Name | GitHub username | Role |
 | --- | --- | --- |
-| Paul Vincent Pavo | pauvincent28-design | Leader |
-| Marie Anthonette Rodrigueza | [ADD] | Member |
-| Mariel Viray | [ADD] | Member |
+| Paul Vincent Pavo | [@paulvincent-p](https://github.com/paulvincent-p) | Lead |
+| Marie Anthonette Rodrigueza | [@Meriyaann](https://github.com/rodriguezamarieanthonette2004-glitch) | Member |
+| Mariel Viray |  [@23ln5124ms-ship-it](https://github.com/23ln5124ms-ship-it)  | Member |

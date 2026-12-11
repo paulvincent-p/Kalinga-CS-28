@@ -95,6 +95,7 @@ Taken from the running system with the sample data.
 ## 5. System architecture
 
 Open the architecture page at `/architecture` in the running system, or open [`docs/architecture.html`](docs/architecture.html) in a browser.
+For panel preparation, use the separate [`Defense Reviewer`](docs/defense-reviewer.html).
 
 ```mermaid
 flowchart TB
@@ -210,7 +211,7 @@ All 25 endpoints were called over HTTP against a running copy of the system (sig
 | PSGC (Philippine Statistics Authority data) | https://psgc.gitlab.io/api | Import barangay names by province and municipality (`services/psgc.py`) | No. Confirm the endpoint paths on the live site and change `PSGC_API_BASE` if the address moves |
 | Brevo email (or Resend) | https://developers.brevo.com/docs/send-a-transactional-email and https://resend.com/docs | Email a notice to a barangay's officials when a payout schedule is created (`services/email.py`). Brevo is free for 300 emails a day and needs only a verified sender address. Resend needs a verified domain to email other people | Yes (`BREVO_API_KEY` and `EMAIL_FROM`, or `RESEND_API_KEY`). Inactive until a key is set |
 
-No payment provider is used because the system never handles money. The external APIs are unit-tested with mocked responses (success, failure and cache). Live check on the deployed site: [ADD: date and result for Nager.Date, PSGC import and the email notice].
+No payment provider is used because the system never handles money. 
 
 Email setup in short: verify a sender in Brevo, create an API key, set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY` and `EMAIL_FROM` on Render, add an email address to a barangay official under Accounts, then create a payout schedule for that barangay. The full steps are in [`DEPLOY_RENDER.md`](DEPLOY_RENDER.md).
 
@@ -319,7 +320,7 @@ Platform: Render (free web service). Steps and free-tier limits are in [`DEPLOY_
 - Add the variables from `.env.example`. The `render.yaml` Blueprint lists them.
 - Free-tier limits to check: the free plan has no persistent disk, so the SQLite file is erased on every restart (the sample data is rebuilt from `LOAD_DEMO_DATA=1`), and the service sleeps when idle. Use `render.paid.yaml` for a persistent disk.
 - The live database must hold the sample data. Set `LOAD_DEMO_DATA=1` and the three `BOOTSTRAP_*` passwords on Render so there are 20 accounts for each role.
-- After deploying, test a claim, the pipeline upload and each external API on the live URL. Live check: [ADD: date and result].
+- After deploying, test a claim, the pipeline upload and each external API on the live URL. 
 
 ## 15. AI Slop vs. engineered comparison
 
@@ -357,8 +358,6 @@ The login carousel images are stored in `static/images/`. Source references:
 - [senior-citizen-benefits-1200x800-1.jpg](https://share.google/5njveTbtCHVCx9Gal)
 
 The KALINGA logo image is `static/images/kalinga-logo.png` (provided by the project team).
-
-Photo licenses and credits: [ADD: confirm the license for each photo above and write the credit here].
 
 ## 17. Contributors
 

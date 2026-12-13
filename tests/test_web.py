@@ -237,13 +237,18 @@ class TestBeneficiaryPages(AppTestCase):
         client.post(f"/beneficiaries/{record.id}/delete")
         self.assertIsNone(Beneficiary.get(record.id))
 
-    def test_registration_form_has_optional_notification_contacts(self):
+    @mock.patch("routes.beneficiaries.get_provinces", return_value=[])
+    def test_registration_form_has_optional_notification_contacts(self, _provinces):
         page = self.admin_client().get("/beneficiaries/new").get_data(as_text=True)
         self.assertIn("Authorized relative or representative (optional)", page)
         self.assertIn('name="email"', page)
         self.assertIn('name="representative_name"', page)
         self.assertIn('name="representative_relationship"', page)
         self.assertIn('name="representative_email"', page)
+        self.assertIn(">Validation date</label>", page)
+        self.assertNotIn("Validation date <span class=\"optional\">", page)
+        self.assertIn(">Representative name</label>", page)
+        self.assertNotIn("Representative name <span class=\"optional\">", page)
 
     def test_cannot_delete_paid_beneficiary(self):
         PayoutClaim.record(self.ids["schedule"], self.ids["payable"], claim_form(),

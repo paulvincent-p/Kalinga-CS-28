@@ -76,9 +76,9 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro field(label, name, value='', error=None, type='text', required=False, help=None, autocomplete='off', inputmode=None, maxlength=None, autofocus=False, step=None, max=None) -%}
+{% macro field(label, name, value='', error=None, type='text', required=False, help=None, autocomplete='off', inputmode=None, maxlength=None, autofocus=False, step=None, max=None, show_optional=True) -%}
 <div class="field{% if error %} has-error{% endif %}">
-  <label for="f-{{ name }}">{{ label }}{% if not required %} <span class="optional">(optional)</span>{% endif %}</label>
+  <label for="f-{{ name }}">{{ label }}{% if not required and show_optional %} <span class="optional">(optional)</span>{% endif %}</label>
   <input class="input" id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value if value is not none else '' }}"
     {% if required %}required{% endif %} autocomplete="{{ autocomplete }}"
     {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}

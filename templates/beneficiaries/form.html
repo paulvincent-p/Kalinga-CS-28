@@ -47,9 +47,9 @@
     <legend>Authorized relative or representative (optional)</legend>
     <p class="help">If someone is authorized to act on the senior citizen's behalf, enter their details to send them the same payout notices. Provide their name, relationship and email address.</p>
     <div class="form-grid representative-grid">
-      {{ ui.field('Representative name', 'representative_name', form.get('representative_name'), errors.get('representative_name'), maxlength=100) }}
-      {{ ui.field('Relationship to senior citizen', 'representative_relationship', form.get('representative_relationship'), errors.get('representative_relationship'), maxlength=60) }}
-      {{ ui.field('Representative email', 'representative_email', form.get('representative_email'), errors.get('representative_email'), type='email', autocomplete='email', maxlength=254) }}
+      {{ ui.field('Representative name', 'representative_name', form.get('representative_name'), errors.get('representative_name'), maxlength=100, show_optional=False) }}
+      {{ ui.field('Relationship to senior citizen', 'representative_relationship', form.get('representative_relationship'), errors.get('representative_relationship'), maxlength=60, show_optional=False) }}
+      {{ ui.field('Representative email', 'representative_email', form.get('representative_email'), errors.get('representative_email'), type='email', autocomplete='email', maxlength=254, show_optional=False) }}
       {{ ui.field('Representative contact number', 'representative_contact_number', form.get('representative_contact_number'), errors.get('representative_contact_number'), type='tel', inputmode='tel', autocomplete='tel', maxlength=20) }}
     </div>
   </fieldset>
@@ -62,7 +62,7 @@
       {{ ui.checkbox('Has no pension or permanent source of income', 'has_no_pension', form.get('has_no_pension') == '1') }}
     </div>
     <div class="form-grid">
-      {{ ui.field('Validation date', 'validated_on', form.get('validated_on'), errors.get('validated_on'), type='date', help='The date staff validated the information, for example during a home visit.') }}
+      {{ ui.field('Validation date', 'validated_on', form.get('validated_on'), errors.get('validated_on'), type='date', show_optional=False, help='Required to mark the beneficiary eligible. Leave blank while validation is pending.') }}
     </div>
   </fieldset>
   <fieldset>

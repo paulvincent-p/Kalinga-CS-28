@@ -36,7 +36,7 @@ The system records claims only. It does not transfer money and it is not an offi
 - **Reports and dashboard.** Claimed, paid later and unclaimed counts and amounts, by barangay and by payout period. Printable payout sheet with a signature column.
 - **Pipeline.** Six-stage import of beneficiary CSV or JSON files, with a Pipeline page showing every stage and every rejected row.
 - **REST API** under `/api` (25 endpoints, one error format). The dashboard reads its claim figures from the API, so they stay current while other staff record claims.
-- **Audit log**, a **senior citizen status page** (`/check`) and a **senior citizen account** (`/my`), barangay import from PSGC, and email notices to barangay officials (Brevo or Resend).
+- **Audit log**, a **senior citizen status page** (`/check`) and a **senior citizen account** (`/my`), barangay import from PSGC, and email notices to barangay officials and active beneficiary/representative contacts when a schedule is created or a payout starts (Brevo or Resend).
 - Interface uses the KALINGA logo's navy and gold with black text on light surfaces, and is fully responsive from small phones to desktop (see [Design](#design)), with print styles.
 
 ### Screenshots
@@ -209,11 +209,11 @@ All 25 endpoints were called over HTTP against a running copy of the system (sig
 | --- | --- | --- | --- |
 | Nager.Date | https://date.nager.at/API | Warn when a payout date is a weekend or a Philippine public holiday (`services/holidays.py`) | No. The v3 endpoints are announced to end on 31 January 2027, so change `NAGER_API_BASE` if needed |
 | PSGC (Philippine Statistics Authority data) | https://psgc.gitlab.io/api | Import barangay names by province and municipality (`services/psgc.py`) | No. Confirm the endpoint paths on the live site and change `PSGC_API_BASE` if the address moves |
-| Brevo email (or Resend) | https://developers.brevo.com/docs/send-a-transactional-email and https://resend.com/docs | Email a notice to a barangay's officials when a payout schedule is created (`services/email.py`). Brevo is free for 300 emails a day and needs only a verified sender address. Resend needs a verified domain to email other people | Yes (`BREVO_API_KEY` and `EMAIL_FROM`, or `RESEND_API_KEY`). Inactive until a key is set |
+| Brevo email (or Resend) | https://developers.brevo.com/docs/send-a-transactional-email and https://resend.com/docs | Email schedule-created and payout-start notices to a barangay's officials and active beneficiary and representative contacts (`services/email.py`). Recipients are sent privately, with the remaining addresses in BCC. Brevo is free for 300 emails a day and needs only a verified sender address. Resend needs a verified domain to email other people | Yes (`BREVO_API_KEY` and `EMAIL_FROM`, or `RESEND_API_KEY`). Inactive until a key is set |
 
 No payment provider is used because the system never handles money. 
 
-Email setup in short: verify a sender in Brevo, create an API key, set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY` and `EMAIL_FROM` on Render, add an email address to a barangay official under Accounts, then create a payout schedule for that barangay. The full steps are in [`DEPLOY_RENDER.md`](DEPLOY_RENDER.md).
+Email setup in short: verify a sender in Brevo, create an API key, set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY` and `EMAIL_FROM` on Render, add an email address to a barangay official under Accounts, and enter beneficiary/authorized representative email contacts on their records. Creating a schedule sends a notice; changing its status to **Ongoing** sends a payout-start notice. The full steps are in [`DEPLOY_RENDER.md`](DEPLOY_RENDER.md).
 
 ## 10. Installation and run
 

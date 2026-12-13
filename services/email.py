@@ -12,6 +12,9 @@ import os
 
 import requests
 
+from models.beneficiary import Beneficiary
+from models.user import User
+
 
 class EmailServiceError(Exception):
     """The email service refused or could not send a message."""
@@ -22,6 +25,7 @@ class EmailProvider:
 
     name = "email"
     key_variable = ""            # which environment variable holds the key
+    MAX_RECIPIENTS = 50
 
     def __init__(self, api_key=None, sender=None, sender_name=None):
         self.__api_key = api_key if api_key is not None else os.environ.get(self.key_variable, "")
@@ -57,7 +61,8 @@ class EmailProvider:
         if not recipients or not self.enabled:
             return {"status": "skipped", "count": 0}
         try:
-            self._deliver(recipients, subject, html)
+            for start in range(0, len(recipients), self.MAX_RECIPIENTS):
+                self._deliver(recipients[start:start + self.MAX_RECIPIENTS], subject, html)
         except requests.RequestException as exc:
             raise EmailServiceError(
                 f"The email service could not send the notice ({self._explain(exc)}).") from exc
@@ -88,13 +93,16 @@ class BrevoEmailService(EmailProvider):
     API_URL = "https://api.brevo.com/v3/smtp/email"
 
     def _deliver(self, recipients, subject, html):
+        body = {"sender": {"name": self._sender_name, "email": self._sender},
+                "to": [{"email": recipients[0]}],
+                "subject": subject, "htmlContent": html}
+        if len(recipients) > 1:
+            body["bcc"] = [{"email": address} for address in recipients[1:]]
         response = requests.post(
             self.API_URL, timeout=8,
             headers={"api-key": self._key, "accept": "application/json",
                      "content-type": "application/json"},
-            json={"sender": {"name": self._sender_name, "email": self._sender},
-                  "to": [{"email": address} for address in recipients],
-                  "subject": subject, "htmlContent": html})
+            json=body)
         response.raise_for_status()
 
 
@@ -107,9 +115,13 @@ class ResendEmailService(EmailProvider):
         return os.environ.get("EMAIL_FROM", "onboarding@resend.dev")
 
     def _deliver(self, recipients, subject, html):
+        body = {"from": self._sender, "to": recipients[0],
+                "subject": subject, "html": html}
+        if len(recipients) > 1:
+            body["bcc"] = recipients[1:]
         response = requests.post(
             self.API_URL, timeout=8, headers={"Authorization": f"Bearer {self._key}"},
-            json={"from": self._sender, "to": recipients, "subject": subject, "html": html})
+            json=body)
         response.raise_for_status()
 
 
@@ -125,10 +137,29 @@ def get_email_service():
 
 
 def notify_schedule(schedule, recipients, service=None):
-    """Tell a barangay's officials about a payout schedule."""
+    """Notify contacts in a barangay when its payout schedule is created."""
     service = service or get_email_service()
     subject = f"Pension payout schedule: {schedule.period_label}, {schedule.barangay_name}"
     html = (f"<p>A pension payout is scheduled for <strong>{schedule.barangay_name}</strong>."
             f"</p><p>Period: {schedule.period_label}<br>Payout date: {schedule.payout_date}"
             f"<br>Status: {schedule.status}</p>")
     return service.send(recipients, subject, html)
+
+
+def notify_payout_start(schedule, recipients, service=None):
+    """Notify contacts in a barangay when its payout moves to Ongoing."""
+    service = service or get_email_service()
+    subject = f"Payout starting: {schedule.period_label}, {schedule.barangay_name}"
+    html = (f"<p>The payout for <strong>{schedule.barangay_name}</strong> is starting.</p>"
+            f"<p>Period: {schedule.period_label}<br>Payout date: {schedule.payout_date}"
+            f"<br>Status: {schedule.status}</p>")
+    return service.send(recipients, subject, html)
+
+
+def notify_payout_contacts(schedule, starting=False, service=None):
+    """Notify officials and beneficiary contacts for a schedule event."""
+    recipients = (User.emails_for_barangay(schedule.barangay_id)
+                  + Beneficiary.emails_for_barangay(schedule.barangay_id))
+    recipients = list(dict.fromkeys(address.lower() for address in recipients if address))
+    notice = notify_payout_start if starting else notify_schedule
+    return notice(schedule, recipients, service)

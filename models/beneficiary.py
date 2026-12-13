@@ -4,7 +4,7 @@ import sqlite3
 from db import get_db
 from models import Record, ValidationError
 from models.barangay import Barangay
-from validators import age_on, clean, parse_date, to_int, today
+from validators import EMAIL_RE, age_on, clean, parse_date, to_int, today
 
 NUMBER_RE = re.compile(r"^[A-Z0-9-]{3,20}$")
 PHONE_RE = re.compile(r"^[0-9+()\- ]{7,20}$")
@@ -113,6 +113,25 @@ class Beneficiary(Record):
         return dict(get_db().execute(sql, params).fetchone())
 
     @staticmethod
+    def emails_for_barangay(barangay_id):
+        """Email contacts for active beneficiaries in one barangay."""
+        rows = get_db().execute(
+            """SELECT b.email, b.representative_email, u.email AS account_email
+                 FROM beneficiaries b
+                 LEFT JOIN users u ON u.beneficiary_id = b.id AND u.role = 'beneficiary'
+                                    AND u.is_active = 1
+                WHERE b.barangay_id = ? AND b.is_active = 1""",
+            (barangay_id,)).fetchall()
+        emails, seen = [], set()
+        for row in rows:
+            for address in (row["email"], row["representative_email"], row["account_email"]):
+                address = (address or "").strip()
+                if address and address.lower() not in seen:
+                    emails.append(address)
+                    seen.add(address.lower())
+        return emails
+
+    @staticmethod
     def next_number():
         """Suggested beneficiary number for the registration form."""
         n = get_db().execute(
@@ -131,6 +150,11 @@ class Beneficiary(Record):
             "address": clean(form.get("address")),
             "barangay_id": to_int(form.get("barangay_id")),
             "contact_number": clean(form.get("contact_number")),
+            "email": clean(form.get("email")).lower(),
+            "representative_name": clean(form.get("representative_name")),
+            "representative_relationship": clean(form.get("representative_relationship")),
+            "representative_email": clean(form.get("representative_email")).lower(),
+            "representative_contact_number": clean(form.get("representative_contact_number")),
             "is_indigent": 1 if form.get("is_indigent") == "1" else 0,
             "is_frail": 1 if form.get("is_frail") == "1" else 0,
             "has_no_pension": 1 if form.get("has_no_pension") == "1" else 0,
@@ -169,6 +193,27 @@ class Beneficiary(Record):
             errors["barangay_id"] = "Choose a barangay."
         if data["contact_number"] and not PHONE_RE.match(data["contact_number"]):
             errors["contact_number"] = "Use 7 to 20 digits. You can include +, -, ( and )."
+        for field in ("email", "representative_email"):
+            if data[field] and (len(data[field]) > 254 or not EMAIL_RE.match(data[field])):
+                errors[field] = "Enter a valid email address."
+        if len(data["representative_name"]) > 100:
+            errors["representative_name"] = "Use 100 characters or fewer."
+        if len(data["representative_relationship"]) > 60:
+            errors["representative_relationship"] = "Use 60 characters or fewer."
+        if data["representative_contact_number"] and not PHONE_RE.match(
+                data["representative_contact_number"]):
+            errors["representative_contact_number"] = (
+                "Use 7 to 20 digits. You can include +, -, ( and ).")
+        if any(data[field] for field in ("representative_name",
+                                         "representative_relationship",
+                                         "representative_email",
+                                         "representative_contact_number")):
+            if not data["representative_name"]:
+                errors["representative_name"] = "Enter the representative's name."
+            if not data["representative_relationship"]:
+                errors["representative_relationship"] = "Enter the relationship to the senior."
+            if not data["representative_email"]:
+                errors["representative_email"] = "Enter an email for the representative."
 
         if data["is_active"]:
             data["removal_reason"], data["removal_date"] = "", ""   # active records have none
@@ -206,11 +251,14 @@ class Beneficiary(Record):
             cur = db.execute(
                 """INSERT INTO beneficiaries
                    (beneficiary_no, first_name, middle_name, last_name, birth_date,
-                    address, barangay_id, contact_number, is_indigent, is_frail,
-                    has_no_pension, validated_on, is_eligible, is_active,
-                    removal_reason, removal_date)
+                    address, barangay_id, contact_number, email, representative_name,
+                    representative_relationship, representative_email,
+                    representative_contact_number, is_indigent, is_frail, has_no_pension,
+                    validated_on, is_eligible, is_active, removal_reason, removal_date)
                    VALUES (:beneficiary_no, :first_name, :middle_name, :last_name,
-                           :birth_date, :address, :barangay_id, :contact_number,
+                           :birth_date, :address, :barangay_id, :contact_number, :email,
+                           :representative_name, :representative_relationship,
+                           :representative_email, :representative_contact_number,
                            :is_indigent, :is_frail, :has_no_pension, :validated_on,
                            :is_eligible, :is_active, :removal_reason, :removal_date)""",
                 data)
@@ -235,6 +283,10 @@ class Beneficiary(Record):
                    middle_name = :middle_name, last_name = :last_name,
                    birth_date = :birth_date, address = :address,
                    barangay_id = :barangay_id, contact_number = :contact_number,
+                   email = :email, representative_name = :representative_name,
+                   representative_relationship = :representative_relationship,
+                   representative_email = :representative_email,
+                   representative_contact_number = :representative_contact_number,
                    is_indigent = :is_indigent, is_frail = :is_frail,
                    has_no_pension = :has_no_pension, validated_on = :validated_on,
                    is_eligible = :is_eligible, is_active = :is_active,

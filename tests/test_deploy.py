@@ -90,7 +90,9 @@ class TestSchemaAndHealth(AppTestCase):
             init_schema(path)
             check = sqlite3.connect(path)
             columns = {r[1] for r in check.execute("PRAGMA table_info(beneficiaries)")}
-            self.assertTrue({"is_indigent", "validated_on", "removal_reason"} <= columns)
+            self.assertTrue({"is_indigent", "validated_on", "removal_reason", "email",
+                             "representative_name", "representative_relationship",
+                             "representative_email", "representative_contact_number"} <= columns)
             rate = check.execute("SELECT monthly_rate_centavos FROM payout_schedules").fetchone()[0]
             check.close()
             self.assertEqual(rate, 100000)           # worked back from the old total

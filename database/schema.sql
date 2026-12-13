@@ -37,6 +37,11 @@ CREATE TABLE IF NOT EXISTS beneficiaries (
     address        TEXT NOT NULL,
     barangay_id    INTEGER NOT NULL REFERENCES barangays(id),
     contact_number TEXT NOT NULL DEFAULT '',
+    email          TEXT NOT NULL DEFAULT '',
+    representative_name         TEXT NOT NULL DEFAULT '',
+    representative_relationship TEXT NOT NULL DEFAULT '',
+    representative_email        TEXT NOT NULL DEFAULT '',
+    representative_contact_number TEXT NOT NULL DEFAULT '',
     -- Eligibility checklist, confirmed by staff during validation or a home visit.
     is_indigent    INTEGER NOT NULL DEFAULT 0 CHECK (is_indigent IN (0, 1)),
     is_frail       INTEGER NOT NULL DEFAULT 0 CHECK (is_frail IN (0, 1)),

@@ -15,6 +15,7 @@ from models.beneficiary import Beneficiary
 from models.payout import PayoutClaim, PayoutSchedule
 from models.user import User
 from pipeline.run import last_runs, run_pipeline
+from services.email import EmailServiceError, notify_payout_contacts
 from services.holidays import HolidayServiceError, get_ph_holidays
 from utils import peso
 from validators import to_int
@@ -314,6 +315,13 @@ def _schedule_or_error(schedule_id):
     return s, None
 
 
+def _notify_api_contacts(schedule, starting=False):
+    try:
+        notify_payout_contacts(schedule, starting=starting)
+    except EmailServiceError as exc:
+        current_app.logger.error("Could not send payout notice: %s", exc)
+
+
 @bp.get("/payouts/<int:schedule_id>")
 @staff_only
 def get_payout(schedule_id):
@@ -351,6 +359,9 @@ def create_payout():
     created = PayoutSchedule.get(new_id)
     audit.record("created", "payout_schedule", new_id,
                  f"API: {created.period_label}, {created.barangay_name}, {peso(created.amount_centavos)}")
+    _notify_api_contacts(created)
+    if created.status == "Ongoing":
+        _notify_api_contacts(created, starting=True)
     return jsonify(schedule_json(created)), 201
 
 
@@ -371,8 +382,11 @@ def update_payout(schedule_id):
         PayoutSchedule.save(as_form({**current, **data}), schedule_id=schedule_id)
     except ValidationError as exc:
         return validation_error(exc)
+    updated = PayoutSchedule.get(schedule_id)
     audit.record("updated", "payout_schedule", schedule_id, "API")
-    return jsonify(schedule_json(PayoutSchedule.get(schedule_id)))
+    if old.status != "Ongoing" and updated.status == "Ongoing":
+        _notify_api_contacts(updated, starting=True)
+    return jsonify(schedule_json(updated))
 
 
 @bp.delete("/payouts/<int:schedule_id>")

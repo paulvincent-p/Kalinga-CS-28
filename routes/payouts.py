@@ -9,9 +9,8 @@ from models.payout import (CLAIMANTS, ID_TYPES, MONTH_OPTIONS, STATUSES, PayoutC
                            PayoutSchedule)
 from utils import (admin_required, staff_required, require_barangay_access,
                    safe_next, scope_barangay_id)
-from services.email import EmailServiceError, notify_schedule
+from services.email import EmailServiceError, notify_payout_contacts
 from services.holidays import HolidayServiceError, check_payout_date
-from models.user import User
 from utils import fdate, peso
 from validators import parse_date, today
 
@@ -34,15 +33,18 @@ def _check_payout_date(date_text):
               f"{fdate(result['next_working_day'])}.", "info")
 
 
-def _notify_officials(schedule):
-    """Email the barangay's officials about the schedule, if email is switched on."""
+def _notify_schedule_contacts(schedule, starting=False):
+    """Email a barangay's officials and active beneficiary contacts."""
     try:
-        outcome = notify_schedule(schedule, User.emails_for_barangay(schedule.barangay_id))
+        outcome = notify_payout_contacts(schedule, starting=starting)
     except EmailServiceError as error:
         flash(str(error), "error")
         return
     if outcome["status"] == "sent":
-        flash(f"Notice emailed to {outcome['count']} official(s).", "info")
+        flash(f"Email sent successfully to {outcome['count']} contact(s).", "success")
+    else:
+        flash("Email was not sent. Check the email setup and contact email addresses.",
+              "info")
 
 
 def _schedule_or_404(schedule_id):
@@ -80,7 +82,9 @@ def new():
                          f"{peso(created.amount_centavos)} each")
             flash("Payout schedule created.", "success")
             _check_payout_date(created.payout_date)
-            _notify_officials(created)
+            _notify_schedule_contacts(created)
+            if created.status == "Ongoing":
+                _notify_schedule_contacts(created, starting=True)
             return redirect(url_for("payouts.detail", schedule_id=schedule_id))
         except ValidationError as error:
             errors = error.errors
@@ -100,6 +104,7 @@ def edit(schedule_id):
             "months_covered": str(schedule.months_covered)}
     if request.method == "POST":
         form = request.form
+        previous_status = schedule.status
         try:
             PayoutSchedule.save(form, schedule_id=schedule_id)
             updated = PayoutSchedule.get(schedule_id)
@@ -108,6 +113,8 @@ def edit(schedule_id):
                                     "monthly_rate_centavos", "months_covered", "status")))
             flash("Changes saved.", "success")
             _check_payout_date(updated.payout_date)
+            if previous_status != "Ongoing" and updated.status == "Ongoing":
+                _notify_schedule_contacts(updated, starting=True)
             return redirect(url_for("payouts.detail", schedule_id=schedule_id))
         except ValidationError as error:
             errors = error.errors
@@ -156,11 +163,15 @@ def set_status(schedule_id):
     status = request.form.get("status", "")
     if status not in STATUSES:
         abort(400)
+    previous_status = schedule.status
     PayoutSchedule.set_status(schedule.id, status)
+    updated = PayoutSchedule.get(schedule.id)
     audit.record("status_changed", "payout_schedule", schedule.id,
                  f"{schedule.period_label}, {schedule.barangay_name}: "
                  f"{schedule.status} -> {status}")
     flash(f"Schedule status changed to {status}.", "success")
+    if previous_status != "Ongoing" and status == "Ongoing":
+        _notify_schedule_contacts(updated, starting=True)
     return redirect(url_for("payouts.detail", schedule_id=schedule.id))
 
 

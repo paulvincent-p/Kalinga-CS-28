@@ -2,7 +2,7 @@
 {% import "_macros.html" as ui %}
 {% block title %}{{ 'Edit beneficiary' if editing else 'Register beneficiary' }}{% endblock %}
 {% block content %}
-{% set labels = {'beneficiary_no': 'Beneficiary number', 'first_name': 'First name', 'last_name': 'Last name', 'middle_name': 'Middle name', 'birth_date': 'Birth date', 'address': 'Home address', 'barangay_id': 'Barangay', 'contact_number': 'Contact number', 'validated_on': 'Validation date', 'removal_reason': 'Reason', 'removal_date': 'Date of removal'} %}
+{% set labels = {'beneficiary_no': 'Beneficiary number', 'first_name': 'First name', 'last_name': 'Last name', 'middle_name': 'Middle name', 'birth_date': 'Birth date', 'address': 'Street / sitio / purok', 'barangay_id': 'Barangay', 'psgc_province': 'Province', 'psgc_municipality': 'City or municipality', 'psgc_barangay': 'Barangay', 'location': 'Address location', 'contact_number': 'Contact number', 'email': 'Senior citizen email', 'representative_name': 'Representative name', 'representative_relationship': 'Relationship to senior', 'representative_email': 'Representative email', 'representative_contact_number': 'Representative contact number', 'validated_on': 'Validation date', 'removal_reason': 'Reason', 'removal_date': 'Date of removal'} %}
 <a class="back-link" href="{{ url_for('beneficiaries.detail', beneficiary_id=b.id) if editing else url_for('beneficiaries.index') }}">{{ ui.icon('arrow-left', 18) }}{{ 'Back to record' if editing else 'Beneficiaries' }}</a>
 <div class="page-header"><div>
   <h1>{{ 'Edit beneficiary' if editing else 'Register beneficiary' }}</h1>
@@ -10,6 +10,7 @@
 </div></div>
 
 {{ ui.error_summary(errors, labels) }}
+{% if location_error %}<div class="alert alert-error" role="alert">{{ ui.icon('circle-alert') }}<p>{{ location_error }}</p></div>{% endif %}
 <form class="card form" method="post" novalidate>
   {{ ui.csrf() }}
   <fieldset>
@@ -25,9 +26,31 @@
   <fieldset>
     <legend>Address and contact</legend>
     <div class="form-grid">
-      {{ ui.select_field('Barangay', 'barangay_id', barangays|map(attribute='id')|zip(barangays|map(attribute='name'))|list, form.get('barangay_id'), errors.get('barangay_id'), required=True, blank='Choose a barangay') }}
+      <div class="span-2" id="f-location" data-psgc-address
+           data-municipalities-url="{{ url_for('beneficiaries.municipalities') }}"
+           data-barangays-url="{{ url_for('beneficiaries.location_barangays') }}"
+           data-initial-municipality="{{ form.get('psgc_municipality', '') }}"
+           data-initial-barangay="{{ form.get('psgc_barangay', '') }}">
+        <div class="form-grid">
+          {{ ui.select_field('Province', 'psgc_province', provinces|map(attribute='code')|zip(provinces|map(attribute='name'))|list, form.get('psgc_province', ''), errors.get('psgc_province'), required=True, blank='Choose a province') }}
+          {{ ui.select_field('City or municipality', 'psgc_municipality', [], form.get('psgc_municipality', ''), errors.get('psgc_municipality'), required=True, blank='Choose a province first') }}
+          {{ ui.select_field('Barangay', 'psgc_barangay', [], form.get('psgc_barangay', ''), errors.get('psgc_barangay'), required=True, blank='Choose a city or municipality first') }}
+        </div>
+        <p class="help" data-psgc-status role="status" aria-live="polite">Choose a province to load its cities and municipalities.</p>
+      </div>
+      <div class="span-2">{{ ui.field('Street / sitio / purok', 'address', form.get('address'), errors.get('address'), required=True, autocomplete='street-address', maxlength=200, help='Enter the specific street, sitio, purok or other local address detail.') }}</div>
       {{ ui.field('Contact number', 'contact_number', form.get('contact_number'), errors.get('contact_number'), type='tel', inputmode='tel', autocomplete='tel', maxlength=20) }}
-      <div class="span-2">{{ ui.field('Home address', 'address', form.get('address'), errors.get('address'), required=True, autocomplete='street-address', maxlength=200, help='Street, purok or sitio.') }}</div>
+      {{ ui.field('Senior citizen email', 'email', form.get('email'), errors.get('email'), type='email', autocomplete='email', maxlength=254, help='Optional. Used for payout schedule and start notices.') }}
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Authorized relative or representative (optional)</legend>
+    <p class="help">If someone is authorized to act on the senior citizen's behalf, enter their details to send them the same payout notices. Provide their name, relationship and email address.</p>
+    <div class="form-grid representative-grid">
+      {{ ui.field('Representative name', 'representative_name', form.get('representative_name'), errors.get('representative_name'), maxlength=100) }}
+      {{ ui.field('Relationship to senior citizen', 'representative_relationship', form.get('representative_relationship'), errors.get('representative_relationship'), maxlength=60) }}
+      {{ ui.field('Representative email', 'representative_email', form.get('representative_email'), errors.get('representative_email'), type='email', autocomplete='email', maxlength=254) }}
+      {{ ui.field('Representative contact number', 'representative_contact_number', form.get('representative_contact_number'), errors.get('representative_contact_number'), type='tel', inputmode='tel', autocomplete='tel', maxlength=20) }}
     </div>
   </fieldset>
   <fieldset>
@@ -44,7 +67,7 @@
   </fieldset>
   <fieldset>
     <legend>Record status</legend>
-    <div class="form-grid">
+    <div class="form-grid record-status-grid">
       {{ ui.select_field('Record status', 'is_active', [('1', 'Active'), ('0', 'Inactive')], form.get('is_active', '1'), required=True, help='Mark a record inactive instead of deleting it.') }}
       {{ ui.select_field('Reason for inactive record', 'removal_reason', removal_reasons|zip(removal_reasons)|list, form.get('removal_reason', ''), errors.get('removal_reason'), blank='Not inactive', help='Required when the record is inactive. Next of kin can claim only when the reason is Deceased.') }}
       {{ ui.field('Date of removal', 'removal_date', form.get('removal_date'), errors.get('removal_date'), type='date', help='Use the date of death if the beneficiary died. Required when inactive.') }}

@@ -47,6 +47,7 @@ Keep the worker count at 1. More workers would write to the same SQLite file at 
 2. Open **SMTP & API**, then the **API keys** tab, and create an **API key**. Do not use the SMTP key. The API key starts with `xkeysib-`. Copy it at once.
 3. On Render open your service, then **Environment**, and set `EMAIL_PROVIDER` to `brevo`, `BREVO_API_KEY` to the key, and `EMAIL_FROM` to the sender you verified. Save. Render redeploys.
 4. Sign in as an admin, open **Accounts**, then **Add account**. Create a **Barangay official** for the barangay you will demonstrate, and type your own email address in the Email field.
-5. Create a payout schedule for that barangay. The page shows "Notice emailed to 1 official(s)" and the message arrives in that inbox. Check spam too.
+5. Register or edit an eligible beneficiary in that barangay. Add the senior citizen's email and, if authorized, the representative's name, relationship and email. These contacts are optional.
+6. Create a payout schedule for that barangay. A schedule notice is sent to the official and active beneficiary/representative email contacts. Mark the schedule **Ongoing** to send a separate payout-start notice. Recipients are sent privately, with the remaining addresses in BCC. Check spam too.
 
-Brevo may review a new account before it can send, and a Gmail sender address can land in spam, so test with your own inbox first. Free Render erases accounts on restart, so create the official just before you demonstrate. If sending fails, the schedule is still saved and the page shows the reason.
+Brevo may review a new account before it can send, and a Gmail sender address can land in spam, so test with your own inbox first. Free Render erases accounts on restart, so create the official and beneficiary contacts just before you demonstrate. If sending fails, the schedule is still saved and the page shows the reason.

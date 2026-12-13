@@ -64,10 +64,18 @@ class TestCalculator(unittest.TestCase):
 
 class TestBeneficiary(AppTestCase):
     def test_create_computes_eligibility(self):
-        new_id = Beneficiary.create(form(self.ids))
+        new_id = Beneficiary.create(form(
+            self.ids, email="senior@example.test", representative_name="Ana Basa",
+            representative_relationship="Daughter",
+            representative_email="daughter@example.test",
+            representative_contact_number="09171234567"))
         record = Beneficiary.get(new_id)
         self.assertEqual(record.beneficiary_no, "SC-9001")      # upper-cased
         self.assertEqual(record.is_eligible, 1)
+        self.assertEqual(record.email, "senior@example.test")
+        self.assertEqual(record.representative_email, "daughter@example.test")
+        self.assertEqual(Beneficiary.emails_for_barangay(self.ids["a"]), [
+            "senior@example.test", "daughter@example.test"])
 
     def test_missing_checklist_item_means_ineligible(self):
         for change in ({"is_indigent": ""}, {"is_frail": ""}, {"has_no_pension": ""},
@@ -100,6 +108,28 @@ class TestBeneficiary(AppTestCase):
             with self.assertRaises(ValidationError) as info:
                 Beneficiary.create(form(self.ids, **overrides))
             self.assertIn(field, info.exception.errors)
+
+    def test_representative_contact_requires_complete_email_contact(self):
+        with self.assertRaises(ValidationError) as info:
+            Beneficiary.create(form(self.ids, representative_name="Ana Basa"))
+        self.assertIn("representative_relationship", info.exception.errors)
+        self.assertIn("representative_email", info.exception.errors)
+        with self.assertRaises(ValidationError) as info:
+            Beneficiary.create(form(self.ids, email="not-an-email"))
+        self.assertIn("email", info.exception.errors)
+
+    def test_edit_updates_notification_contacts(self):
+        new_id = Beneficiary.create(form(
+            self.ids, email="senior@example.test", representative_name="Ana Basa",
+            representative_relationship="Daughter",
+            representative_email="daughter@example.test"))
+        Beneficiary.update(new_id, form(
+            self.ids, email="new@example.test", representative_name="Ben Basa",
+            representative_relationship="Son", representative_email="son@example.test"))
+        record = Beneficiary.get(new_id)
+        self.assertEqual(record.email, "new@example.test")
+        self.assertEqual(record.representative_name, "Ben Basa")
+        self.assertEqual(record.representative_email, "son@example.test")
 
     def test_inactive_needs_reason_and_date(self):
         with self.assertRaises(ValidationError) as info:

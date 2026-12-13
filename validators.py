@@ -1,8 +1,10 @@
 """Small, framework-free helpers for cleaning and checking form input."""
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+import re
 
 MAX_PESO = Decimal("1000000")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def clean(value):

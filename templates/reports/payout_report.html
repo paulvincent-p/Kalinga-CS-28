@@ -3,9 +3,21 @@
 {% block title %}Payout report, {{ s.period_label }}{% endblock %}
 {% block content %}
 <a class="back-link no-print" href="{{ url_for('reports.index') }}">{{ ui.icon('arrow-left', 18) }}Reports</a>
+<header class="report-print-header print-only">
+  <div class="report-print-brand">
+    <img src="{{ url_for('static', filename='images/kalinga-logo.png') }}" alt="" class="report-print-logo">
+    <div>
+      <strong>KALINGA</strong>
+      <span>Senior Citizen Pension Payout Tracker</span>
+    </div>
+  </div>
+  <div class="report-print-meta">
+    <strong>Payout report</strong>
+    <span>{{ s.period_label }} - {{ s.barangay_name }}</span>
+  </div>
+</header>
 <div class="page-header">
   <div>
-    <h1>Payout report</h1>
     <p class="lede">{{ s.period_label }}, {{ s.barangay_name }}. Payout date {{ s.payout_date|fdate }}. Amount each {{ s.amount_centavos|peso }} ({{ s.monthly_rate_centavos|peso }} x {{ s.months_label }}).</p>
     <p class="print-only">Status: {{ s.status }}. Printed {{ printed_on|fdate }} by {{ printed_by.full_name }}.</p>
   </div>
@@ -23,20 +35,23 @@
   </dl>
 </section>
 
-<section class="card flush" aria-labelledby="h-unc">
-  <h2 id="h-unc" class="pad">Not yet claimed ({{ unclaimed|length }})</h2>
+<section class="card flush report-section" aria-labelledby="h-unc">
+  <div class="report-section-heading pad">
+    <h2 id="h-unc">Payout roster ({{ unclaimed|length }})</h2>
+    <p class="report-note">Recipient signs or leaves a thumbmark only after receiving the payment. A paper signature does not update KALINGA; staff must record the claim in the system.</p>
+  </div>
   {% if unclaimed %}
-  <div class="table-wrap"><table class="table">
-    <thead><tr><th scope="col">Number</th><th scope="col">Name</th><th scope="col">Address</th><th scope="col" class="num">Amount due</th><th scope="col" class="sign-col">Signature</th></tr></thead>
+  <div class="table-wrap"><table class="table payout-roster-table">
+    <thead><tr><th scope="col">Number</th><th scope="col">Name</th><th scope="col">Address</th><th scope="col" class="num">Amount due</th><th scope="col" class="sign-col print-signature">Signature / Thumbmark</th></tr></thead>
     <tbody>
-    {% for b in unclaimed %}<tr><td class="mono">{{ b.beneficiary_no }}</td><td>{{ b.full_name }}{% if b.is_deceased %}<br><span class="help">Deceased. Next of kin may claim.</span>{% endif %}</td><td>{{ b.address }}</td><td class="num">{{ (s.amount_centavos + b.arrears_centavos)|peso }}{% if b.arrears_centavos %}<br><span class="help">includes {{ b.arrears_centavos|peso }} carried over</span>{% endif %}</td><td class="sign-col"></td></tr>{% endfor %}
+    {% for b in unclaimed %}<tr><td class="mono">{{ b.beneficiary_no }}</td><td>{{ b.full_name }}{% if b.is_deceased %}<br><span class="help">Deceased. Next of kin may claim.</span>{% endif %}</td><td>{{ b.address }}</td><td class="num">{{ (s.amount_centavos + b.arrears_centavos)|peso }}{% if b.arrears_centavos %}<br><span class="help">includes {{ b.arrears_centavos|peso }} carried over</span>{% endif %}</td><td class="sign-col print-signature"></td></tr>{% endfor %}
     </tbody>
   </table></div>
   {% else %}<p class="pad">Every expected pension has been claimed.</p>{% endif %}
 </section>
 
 {% if carried %}
-<section class="card flush" aria-labelledby="h-car">
+<section class="card flush report-section" aria-labelledby="h-car">
   <h2 id="h-car" class="pad">Paid later with another payout ({{ carried|length }})</h2>
   <div class="table-wrap"><table class="table">
     <thead><tr><th scope="col">Number</th><th scope="col">Name</th><th scope="col">Paid on</th><th scope="col" class="num">Amount</th></tr></thead>
@@ -47,7 +62,7 @@
 </section>
 {% endif %}
 
-<section class="card flush" aria-labelledby="h-cl">
+<section class="card flush report-section" aria-labelledby="h-cl">
   <h2 id="h-cl" class="pad">Claimed ({{ claimed|length }})</h2>
   {% if claimed %}
   <div class="table-wrap"><table class="table">

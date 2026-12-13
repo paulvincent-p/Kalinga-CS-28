@@ -6,13 +6,12 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from db import get_db
 from models import Record, ValidationError
 from models.barangay import Barangay
-from validators import clean, to_int
+from validators import EMAIL_RE, clean, to_int
 
 ROLES = ("admin", "barangay", "beneficiary")
 ROLE_LABELS = {"admin": "MSWDO staff", "barangay": "Barangay official",
                "beneficiary": "Senior citizen"}
 USERNAME_RE = re.compile(r"^[a-z0-9_.-]{3,30}$")
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_PASSWORD = 8
 # Used to keep login timing similar when the username does not exist.
 _DUMMY_HASH = generate_password_hash("not-a-real-password")

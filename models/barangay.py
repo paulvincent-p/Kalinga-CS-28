@@ -23,6 +23,13 @@ class Barangay(Record):
         ).fetchone()
         return cls(row) if row else None
 
+    @classmethod
+    def get_by_name(cls, name):
+        row = get_db().execute(
+            "SELECT * FROM barangays WHERE name = ? COLLATE NOCASE", (name,)
+        ).fetchone()
+        return cls(row) if row else None
+
     @staticmethod
     def delete(barangay_id):
         """Delete a barangay that nothing refers to. Raises ValidationError otherwise."""

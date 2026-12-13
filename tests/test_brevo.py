@@ -30,8 +30,20 @@ class TestBrevoAndProviderChoice(AppTestCase):
         self.assertEqual(call.kwargs["headers"]["api-key"], "xkeysib-1")
         body = call.kwargs["json"]
         self.assertEqual(body["sender"]["email"], "me@example.test")
-        self.assertEqual(body["to"], [{"email": "a@example.test"}, {"email": "b@example.test"}])
+        self.assertEqual(body["to"], [{"email": "a@example.test"}])
+        self.assertEqual(body["bcc"], [{"email": "b@example.test"}])
         self.assertEqual((body["subject"], body["htmlContent"]), ("Hi", "<p>x</p>"))
+
+    @mock.patch("services.email.requests.post")
+    def test_large_recipient_list_is_sent_in_provider_sized_batches(self, post):
+        post.return_value = fake_response({})
+        recipients = [f"person{index}@example.test" for index in range(51)]
+        result = BrevoEmailService(api_key="k", sender="me@example.test").send(
+            recipients, "Hi", "<p>x</p>")
+        self.assertEqual(result["count"], 51)
+        self.assertEqual(post.call_count, 2)
+        self.assertEqual(len(post.call_args_list[0].kwargs["json"]["bcc"]), 49)
+        self.assertNotIn("bcc", post.call_args_list[1].kwargs["json"])
 
     @mock.patch("services.email.requests.post")
     def test_brevo_needs_both_key_and_sender(self, post):
@@ -85,7 +97,7 @@ class TestScheduleNoticeUsesBrevo(AppTestCase):
                 "barangay_id": self.ids["a"], "period_label": "2027 Q2", "payout_date": "2027-06-01",
                 "monthly_rate": "1000.00", "months_covered": "3", "status": "Scheduled"},
                 follow_redirects=True)
-        self.assertIn(b"emailed to 1", response.data)
+        self.assertIn(b"Email sent successfully to 1 contact(s)", response.data)
         self.assertEqual(post.call_args.kwargs["json"]["to"], [{"email": "official@example.test"}])
 
 

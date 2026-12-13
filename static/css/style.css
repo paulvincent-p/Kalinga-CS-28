@@ -179,11 +179,13 @@ td.row-actions form { display: inline-flex; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend { font-size: 1.125rem; font-weight: 700; padding: 0 0 4px; margin-bottom: 12px; color: var(--heading); border-bottom: 2px solid var(--yellow); width: 100%; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px 24px; align-items: start; }
+.representative-grid > .field > label { min-height: 2.6em; }
 .span-2 { grid-column: 1 / -1; }
 .field { display: grid; gap: 6px; margin-bottom: 16px; min-width: 0; }
 .form .field, .form-grid .field { margin-bottom: 0; }
 .field label { font-weight: 700; }
-.optional { font-weight: 400; color: var(--muted); }
+.optional { font-size: .8em; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.record-status-grid > .field > label { min-height: 2.6em; }
 .input { width: 100%; min-height: 48px; padding: 10px 12px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--input-border); border-radius: var(--radius); }
 .input:hover { border-color: var(--text); }
 .input:focus { border-color: var(--primary); }
@@ -356,6 +358,8 @@ body.plain.login-page {
 
 /* Phone */
 @media (max-width: 520px) {
+  .representative-grid > .field > label { min-height: 0; }
+  .record-status-grid > .field > label { min-height: 0; }
   .compare-shots { grid-template-columns: minmax(0, 1fr); }
   .table-wrap:has(> .table) { max-height: min(70dvh, 560px); overflow: auto; overscroll-behavior: contain; }
   .table-wrap > .table.is-stackable { display: table; width: 100%; min-width: 640px; }
@@ -403,21 +407,86 @@ body.plain.login-page {
 }
 
 /* ------------------------------------------------------------------- print */
+@media screen {
+  .print-signature { display: none !important; }
+}
+
 @media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
   body, .main { background: #fff !important; color: #000 !important; display: block; }
   .no-print, .sidebar, .scrim, .skip-link, .actions, .back-link { display: none !important; }
   .shell { display: block; }
-  .main { padding: 0; max-width: none; }
+  .main { padding: 0; max-width: none; gap: 8mm; }
+  .page-header { display: block; width: 100%; margin-bottom: 4mm; }
+  .page-header > div:first-child { width: 100%; }
+  .page-header .lede { max-width: none; font-size: 9pt; margin-bottom: 1mm; }
+  .page-header .print-only { font-size: 8pt; color: #333; }
   .card { border: 0; box-shadow: none; padding: 0; break-inside: avoid; }
-  .card.flush { overflow: visible; }
+  .card.flush { overflow: visible; border: 1px solid #777; margin-bottom: 4mm; }
+  .card.report-section { break-inside: auto; page-break-inside: auto; }
+  .card.flush > h2.pad { padding: 3mm 4mm 2mm; margin: 0; font-size: 12pt; }
+  .card.flush > .pad:last-child { padding-bottom: 3mm; }
+  .report-section-heading { padding: 3mm 4mm 2mm; }
+  .report-section-heading h2 { margin: 0; font-size: 12pt; }
+  .report-note { margin: 1mm 0 0; color: #333; font-size: 8pt; line-height: 1.25; }
   .print-only { display: block; }
-  .table th, .table td { border: 1px solid #555; color: #000; padding: 6px 8px; }
-  .table thead th { background: #eee !important; }
+  .table th, .table td { border: 1px solid #777; color: #000; padding: 2mm 3mm; font-size: 8.5pt; line-height: 1.2; }
+  .table thead th { background: #e8e8e8 !important; font-size: 8.5pt; }
+  .table tbody tr { break-inside: avoid; page-break-inside: avoid; }
+  .table thead { display: table-header-group; }
+  .table tbody { display: table-row-group; }
+  .table.is-stackable { display: table !important; width: 100% !important; min-width: 0 !important; }
+  .table.is-stackable thead { display: table-header-group !important; position: static !important; width: auto !important; height: auto !important; overflow: visible !important; clip: auto !important; }
+  .table.is-stackable tbody { display: table-row-group !important; width: auto !important; padding: 0 !important; }
+  .table.is-stackable tr { display: table-row !important; width: auto !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; }
+  .table.is-stackable th,
+  .table.is-stackable td { display: table-cell !important; width: auto; min-height: 0 !important; padding: 2mm 3mm !important; border: 1px solid #777 !important; }
+  .table.is-stackable .num { text-align: right !important; }
+  .table.is-stackable td[data-label]::before,
+  .table.is-stackable th[data-label]::before { display: none !important; content: none !important; }
+  .payout-roster-table { table-layout: fixed !important; }
+  .payout-roster-table th:nth-child(1) { width: 15% !important; }
+  .payout-roster-table th:nth-child(2) { width: 24% !important; }
+  .payout-roster-table th:nth-child(3) { width: 26% !important; }
+  .payout-roster-table th:nth-child(4) { width: 13% !important; }
+  .payout-roster-table th:nth-child(5) { width: 22% !important; }
+  .payout-roster-table tbody td { height: 12mm; vertical-align: middle; }
   .badge { border: 1px solid #000; color: #000; background: none; }
-  .sign-col { width: 28%; }
+  .sign-col { width: 22%; }
   .lede, .summary dt, .summary dd.sub { color: #000; }
-  .summary-item { background: none; }
+  .summary { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 3mm; margin-top: 3mm; }
+  .summary-item { background: none; border: 1px solid #777; padding: 2mm 3mm; break-inside: avoid; }
+  .summary dt { font-size: 8pt; }
+  .summary dd { font-size: 13pt; }
+  .summary dd.sub { font-size: 8pt; }
   a { color: #000; text-decoration: none; }
   .table-wrap { overflow: visible; }
   h1::after { display: none; }
+  .report-print-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    gap: 8mm;
+    padding-bottom: 3mm;
+    border-bottom: 1px solid #777;
+    margin-bottom: 4mm;
+  }
+  .report-print-brand {
+    display: flex;
+    align-items: center;
+    gap: 3mm;
+    min-width: 0;
+  }
+  .report-print-logo { display: block; width: 14mm; height: 14mm; object-fit: contain; }
+  .report-print-brand > div { display: grid; }
+  .report-print-header strong { font-size: 11pt; }
+  .report-print-header span { font-size: 8pt; }
+  .report-print-meta { display: grid; text-align: right; }
+  .report-print-meta strong { font-size: 14pt; }
+  .report-print-meta span { margin-top: 1mm; }
 }

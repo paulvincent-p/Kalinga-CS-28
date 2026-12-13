@@ -2,6 +2,7 @@ import unittest
 from datetime import date
 from unittest import mock
 
+from db import get_db
 from services.holidays import HolidayServiceError
 from tests.base import BIRTH, AppTestCase, H_SENIOR, add_schedule
 from models.user import User
@@ -110,6 +111,29 @@ class TestApiPayoutsAndClaims(AppTestCase):
             period_label="x", months_covered=5)).status_code, 400)
         self.assertEqual(client.delete(f"/api/payouts/{schedule_id}").status_code, 204)
         self.assertEqual(client.get(f"/api/payouts/{schedule_id}").status_code, 404)
+
+    @mock.patch("services.email.requests.post")
+    def test_api_schedule_creation_and_start_notify_barangay_contacts(self, post):
+        post.return_value = mock.Mock()
+        get_db().execute(
+            "UPDATE beneficiaries SET email = ?, representative_email = ? WHERE id = ?",
+            ("senior@example.test", "rep@example.test", self.ids["payable"]))
+        get_db().commit()
+        with mock.patch.dict("os.environ", {
+                "BREVO_API_KEY": "key", "EMAIL_FROM": "notices@example.test"}, clear=True):
+            client = self.api_client()
+            created = client.post("/api/payouts", json=self.schedule_json(
+                barangay_id=self.ids["a"]))
+            self.assertEqual(created.status_code, 201)
+            schedule_id = created.get_json()["id"]
+            self.assertEqual(post.call_count, 1)
+            self.assertEqual(post.call_args.kwargs["json"]["bcc"],
+                             [{"email": "senior@example.test"}, {"email": "rep@example.test"}])
+
+            started = client.put(f"/api/payouts/{schedule_id}", json={"status": "Ongoing"})
+        self.assertEqual(started.status_code, 200)
+        self.assertEqual(post.call_count, 2)
+        self.assertIn("Payout starting", post.call_args.kwargs["json"]["subject"])
 
     def test_roster_claims_and_summary(self):
         client = self.api_client()

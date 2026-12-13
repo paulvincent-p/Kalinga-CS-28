@@ -31,6 +31,11 @@ _ADDED_COLUMNS = {
         "validated_on": "TEXT NOT NULL DEFAULT ''",
         "removal_reason": "TEXT NOT NULL DEFAULT ''",
         "removal_date": "TEXT NOT NULL DEFAULT ''",
+        "email": "TEXT NOT NULL DEFAULT ''",
+        "representative_name": "TEXT NOT NULL DEFAULT ''",
+        "representative_relationship": "TEXT NOT NULL DEFAULT ''",
+        "representative_email": "TEXT NOT NULL DEFAULT ''",
+        "representative_contact_number": "TEXT NOT NULL DEFAULT ''",
     },
     "users": {
         "email": "TEXT NOT NULL DEFAULT ''",

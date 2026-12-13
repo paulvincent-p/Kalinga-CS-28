@@ -5,6 +5,7 @@ from unittest import mock
 
 from app import create_app
 from db import get_db
+from models.barangay import Barangay
 from models.beneficiary import Beneficiary
 from models.payout import PayoutClaim, PayoutSchedule
 from models.user import User
@@ -127,6 +128,98 @@ class TestCsrf(unittest.TestCase):
 
 
 class TestBeneficiaryPages(AppTestCase):
+    @mock.patch("routes.beneficiaries.get_provinces", return_value=[
+        {"code": "010000000", "name": "Province One"}])
+    def test_registration_form_uses_psgc_address_selects(self, _provinces):
+        page = self.admin_client().get("/beneficiaries/new").get_data(as_text=True)
+        self.assertIn('name="psgc_province"', page)
+        self.assertIn("Province One", page)
+        self.assertIn('name="psgc_municipality"', page)
+        self.assertIn('name="psgc_barangay"', page)
+        self.assertIn('name="address"', page)
+        self.assertIn("Street / sitio / purok", page)
+
+    @mock.patch("routes.beneficiaries.get_provinces", return_value=[
+        {"code": "010000000", "name": "Province One"}])
+    @mock.patch("routes.beneficiaries.get_municipalities", return_value=[
+        {"code": "010010000", "name": "Town One"}])
+    @mock.patch("routes.beneficiaries.get_barangays", return_value=["Barangay One"])
+    def test_register_resolves_psgc_location_and_street_address(self, _barangays,
+                                                                _municipalities,
+                                                                _provinces):
+        form = beneficiary_form(self.ids, barangay_id="",
+                                psgc_province="010000000",
+                                psgc_municipality="010010000",
+                                psgc_barangay="Barangay One",
+                                address="Sitio Riverside")
+        response = self.admin_client().post("/beneficiaries/new", data=form)
+        self.assertEqual(response.status_code, 302)
+        record = Beneficiary.search(q="SC-9001")["items"][0]
+        self.assertEqual(record.address, "Sitio Riverside")
+        place = Barangay.get(record.barangay_id)
+        self.assertEqual(place.name, "Barangay One")
+        self.assertEqual(place.municipality, "Town One")
+        self.assertEqual(place.province, "Province One")
+
+    @mock.patch("routes.beneficiaries.get_provinces", return_value=[
+        {"code": "010000000", "name": "Province One"}])
+    @mock.patch("routes.beneficiaries.get_municipalities", return_value=[
+        {"code": "010010000", "name": "Town One"}])
+    @mock.patch("routes.beneficiaries.get_barangays", return_value=["Barangay One"])
+    def test_register_rejects_barangay_outside_selected_municipality(self, *_):
+        response = self.admin_client().post("/beneficiaries/new", data=beneficiary_form(
+            self.ids, psgc_province="010000000",
+            psgc_municipality="010010000", psgc_barangay="Wrong Barangay"))
+        self.assertIn(b"Choose a barangay.", response.data)
+        self.assertEqual(Beneficiary.search(q="SC-9001")["total"], 0)
+
+    @mock.patch("routes.beneficiaries.get_provinces", return_value=[
+        {"code": "010000000", "name": "Province One"}])
+    @mock.patch("routes.beneficiaries.get_municipalities", return_value=[
+        {"code": "010010000", "name": "Town One"}])
+    @mock.patch("routes.beneficiaries.get_barangays", return_value=["Barangay One"])
+    def test_psgc_location_endpoints_require_valid_hierarchy(self, *_):
+        client = self.admin_client()
+        municipalities = client.get(
+            "/beneficiaries/locations/municipalities?province=010000000")
+        self.assertEqual(municipalities.status_code, 200)
+        self.assertEqual(municipalities.json["items"][0]["name"], "Town One")
+        barangays = client.get(
+            "/beneficiaries/locations/barangays?province=010000000&municipality=010010000")
+        self.assertEqual(barangays.status_code, 200)
+        self.assertEqual(barangays.json["items"], ["Barangay One"])
+        invalid = client.get(
+            "/beneficiaries/locations/barangays?province=010000000&municipality=999")
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(self.official_client().get(
+            "/beneficiaries/locations/municipalities?province=010000000").status_code, 403)
+
+    @mock.patch("routes.beneficiaries.get_provinces", return_value=[
+        {"code": "010000000", "name": "Province One"}])
+    @mock.patch("routes.beneficiaries.get_municipalities", return_value=[
+        {"code": "010010000", "name": "Town One"}])
+    @mock.patch("routes.beneficiaries.get_barangays", return_value=["Barangay One"])
+    def test_invalid_beneficiary_does_not_add_unneeded_psgc_barangay(self, *_):
+        response = self.admin_client().post("/beneficiaries/new", data=beneficiary_form(
+            self.ids, birth_date="not-a-date", psgc_province="010000000",
+            psgc_municipality="010010000", psgc_barangay="Barangay One"))
+        self.assertIn(b"Enter a valid birth date.", response.data)
+        self.assertIsNone(Barangay.get_by_name("Barangay One"))
+
+    @mock.patch("routes.beneficiaries.get_provinces", return_value=[
+        {"code": "010000000", "name": "Province One"}])
+    @mock.patch("routes.beneficiaries.get_municipalities", return_value=[
+        {"code": "010010000", "name": "Town One"}])
+    @mock.patch("routes.beneficiaries.get_barangays", return_value=["Barangay One"])
+    def test_existing_barangay_name_cannot_map_to_a_different_location(self, *_):
+        Barangay.save({"name": "Barangay One", "municipality": "Other Town",
+                       "province": "Other Province"})
+        response = self.admin_client().post("/beneficiaries/new", data=beneficiary_form(
+            self.ids, psgc_province="010000000",
+            psgc_municipality="010010000", psgc_barangay="Barangay One"))
+        self.assertIn(b"already assigned to a different location", response.data)
+        self.assertEqual(Beneficiary.search(q="SC-9001")["total"], 0)
+
     def test_register_edit_deactivate_delete(self):
         client = self.admin_client()
         self.assertEqual(client.post("/beneficiaries/new",
@@ -143,6 +236,14 @@ class TestBeneficiaryPages(AppTestCase):
         self.assertEqual(client.get(f"/beneficiaries/{record.id}/delete").status_code, 200)
         client.post(f"/beneficiaries/{record.id}/delete")
         self.assertIsNone(Beneficiary.get(record.id))
+
+    def test_registration_form_has_optional_notification_contacts(self):
+        page = self.admin_client().get("/beneficiaries/new").get_data(as_text=True)
+        self.assertIn("Authorized relative or representative (optional)", page)
+        self.assertIn('name="email"', page)
+        self.assertIn('name="representative_name"', page)
+        self.assertIn('name="representative_relationship"', page)
+        self.assertIn('name="representative_email"', page)
 
     def test_cannot_delete_paid_beneficiary(self):
         PayoutClaim.record(self.ids["schedule"], self.ids["payable"], claim_form(),
@@ -200,10 +301,45 @@ class TestPayoutPages(AppTestCase):
     @mock.patch("services.email.requests.post")
     def test_email_notice_when_enabled(self, post, _check):
         post.return_value = mock.Mock()
+        get_db().execute(
+            "UPDATE beneficiaries SET email = ?, representative_email = ? WHERE id = ?",
+            ("senior@example.test", "rep@example.test", self.ids["payable"]))
+        get_db().commit()
         with mock.patch.dict("os.environ", {"RESEND_API_KEY": "key"}):
             response = self.admin_client().post("/payouts/new", data=self.data(
                 barangay_id=self.ids["a"], period_label="2027 Q2"), follow_redirects=True)
-        self.assertIn(b"emailed to 1", response.data)
+        self.assertIn(b"Email sent successfully to 3 contact(s)", response.data)
+        self.assertEqual(post.call_args.kwargs["json"]["to"], "official@example.test")
+        self.assertEqual(post.call_args.kwargs["json"]["bcc"],
+                         ["senior@example.test", "rep@example.test"])
+
+    @mock.patch("services.email.requests.post")
+    def test_starting_a_payout_emails_contacts_once(self, post):
+        post.return_value = mock.Mock()
+        get_db().execute(
+            "UPDATE beneficiaries SET email = ?, representative_email = ? WHERE id = ?",
+            ("senior@example.test", "rep@example.test", self.ids["payable"]))
+        get_db().commit()
+        PayoutSchedule.set_status(self.ids["schedule"], "Scheduled")
+        with mock.patch.dict("os.environ", {
+                "BREVO_API_KEY": "key", "EMAIL_FROM": "notices@example.test"}, clear=True):
+            client = self.admin_client()
+            response = client.post(f"/payouts/{self.ids['schedule']}/status",
+                                   data={"status": "Ongoing"}, follow_redirects=True)
+            self.assertIn(b"Email sent successfully to 3 contact(s)", response.data)
+            self.assertIn("Payout starting", post.call_args.kwargs["json"]["subject"])
+            again = client.post(f"/payouts/{self.ids['schedule']}/status",
+                                data={"status": "Ongoing"}, follow_redirects=True)
+        self.assertNotIn(b"emailed", again.data)
+        self.assertEqual(post.call_count, 1)
+
+    @mock.patch("routes.payouts.check_payout_date", return_value={"ok": True})
+    def test_schedule_shows_when_email_was_not_sent(self, _check):
+        with mock.patch.dict("os.environ", {}, clear=True):
+            response = self.admin_client().post(
+                "/payouts/new", data=self.data(period_label="2027 Q3"),
+                follow_redirects=True)
+        self.assertIn(b"Email was not sent", response.data)
 
     def test_claim_form_flow_and_amount_breakdown(self):
         client = self.admin_client()
@@ -244,7 +380,14 @@ class TestPayoutPages(AppTestCase):
         client.post(f"/payouts/{self.ids['schedule']}/claim/{self.ids['payable']}",
                     data=claim_form())
         self.assertIn("By barangay", client.get("/reports/").get_data(as_text=True))
-        self.assertIn(b"Signature", client.get(f"/reports/payout/{self.ids['schedule']}").data)
+        report = client.get(f"/reports/payout/{self.ids['schedule']}").get_data(as_text=True)
+        self.assertIn("Payout roster (1)", report)
+        self.assertIn("A paper signature does not update KALINGA", report)
+        self.assertNotIn("Not yet claimed (1)", report)
+        self.assertIn("Signature / Thumbmark", report)
+        self.assertIn("print-signature", report)
+        self.assertIn("report-print-header", report)
+        self.assertIn("payout-roster-table", report)
         self.assertNotIn(b"By barangay", self.official_client().get("/reports/").data)
 
 

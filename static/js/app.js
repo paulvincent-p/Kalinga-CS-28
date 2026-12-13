@@ -149,6 +149,103 @@
     showTotal();
   }
 
+  // ---- PSGC address cascade on beneficiary forms --------------------
+  var psgcAddress = document.querySelector("[data-psgc-address]");
+  if (psgcAddress) {
+    var province = psgcAddress.querySelector("#f-psgc_province");
+    var municipality = psgcAddress.querySelector("#f-psgc_municipality");
+    var barangay = psgcAddress.querySelector("#f-psgc_barangay");
+    var status = psgcAddress.querySelector("[data-psgc-status]");
+    var municipalitiesUrl = psgcAddress.getAttribute("data-municipalities-url");
+    var barangaysUrl = psgcAddress.getAttribute("data-barangays-url");
+    var municipalityRequest = 0;
+    var barangayRequest = 0;
+
+    var resetSelect = function (select, label) {
+      select.replaceChildren(new Option(label, ""));
+      select.disabled = true;
+    };
+    var fillSelect = function (select, places, selected) {
+      places.forEach(function (place) {
+        var option = new Option(place.name, place.code || place.name);
+        option.selected = option.value === selected;
+        select.add(option);
+      });
+      select.disabled = false;
+    };
+    var loadBarangays = function (provinceCode, municipalityCode, selected) {
+      var requestId = ++barangayRequest;
+      resetSelect(barangay, "Loading barangays...");
+      status.textContent = "Loading barangays...";
+      var query = new URLSearchParams({ province: provinceCode, municipality: municipalityCode });
+      return fetch(barangaysUrl + "?" + query.toString(), { credentials: "same-origin" })
+        .then(function (response) {
+          return response.json().then(function (body) {
+            if (!response.ok) { throw new Error(body.error || "Could not load barangays."); }
+            return body.items;
+          });
+        })
+        .then(function (items) {
+          if (requestId !== barangayRequest) { return; }
+          fillSelect(barangay, items.map(function (name) { return { name: name }; }), selected);
+          status.textContent = items.length ? "Choose a barangay." : "No barangays were found.";
+        })
+        .catch(function (error) {
+          if (requestId !== barangayRequest) { return; }
+          resetSelect(barangay, "Could not load barangays");
+          status.textContent = error.message;
+        });
+    };
+    var loadMunicipalities = function (provinceCode, selectedMunicipality, selectedBarangay) {
+      var requestId = ++municipalityRequest;
+      barangayRequest += 1;
+      resetSelect(municipality, "Loading cities and municipalities...");
+      resetSelect(barangay, "Choose a city or municipality first");
+      if (!provinceCode) {
+        resetSelect(municipality, "Choose a province first");
+        status.textContent = "Choose a province to load its cities and municipalities.";
+        return;
+      }
+      status.textContent = "Loading cities and municipalities...";
+      var query = new URLSearchParams({ province: provinceCode });
+      fetch(municipalitiesUrl + "?" + query.toString(), { credentials: "same-origin" })
+        .then(function (response) {
+          return response.json().then(function (body) {
+            if (!response.ok) { throw new Error(body.error || "Could not load cities and municipalities."); }
+            return body.items;
+          });
+        })
+        .then(function (items) {
+          if (requestId !== municipalityRequest) { return; }
+          fillSelect(municipality, items, selectedMunicipality);
+          if (selectedMunicipality && municipality.value === selectedMunicipality) {
+            return loadBarangays(provinceCode, selectedMunicipality, selectedBarangay);
+          }
+          status.textContent = "Choose a city or municipality.";
+        })
+        .catch(function (error) {
+          if (requestId !== municipalityRequest) { return; }
+          resetSelect(municipality, "Could not load cities and municipalities");
+          resetSelect(barangay, "Choose a city or municipality first");
+          status.textContent = error.message;
+        });
+    };
+
+    province.addEventListener("change", function () {
+      loadMunicipalities(province.value, "", "");
+    });
+    municipality.addEventListener("change", function () {
+      if (province.value && municipality.value) {
+        loadBarangays(province.value, municipality.value, "");
+      } else {
+        resetSelect(barangay, "Choose a city or municipality first");
+      }
+    });
+    loadMunicipalities(province.value,
+      psgcAddress.getAttribute("data-initial-municipality"),
+      psgcAddress.getAttribute("data-initial-barangay"));
+  }
+
   // ---- Move focus to the first error summary so screen readers read it
   var alertBox = document.querySelector(".main .alert-error[role='alert']");
   if (alertBox) { alertBox.setAttribute("tabindex", "-1"); alertBox.focus({ preventScroll: false }); }

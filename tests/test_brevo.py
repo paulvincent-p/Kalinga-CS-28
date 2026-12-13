@@ -4,8 +4,10 @@ from unittest import mock
 
 import requests
 
+from models.payout import PayoutSchedule
 from services.email import (BrevoEmailService, EmailProvider, EmailService, EmailServiceError,
-                            ResendEmailService, get_email_service)
+                            ResendEmailService, get_email_service, notify_payout_start,
+                            notify_schedule)
 from tests.base import AppTestCase
 
 
@@ -87,6 +89,21 @@ class TestBrevoAndProviderChoice(AppTestCase):
 
 
 class TestScheduleNoticeUsesBrevo(AppTestCase):
+    def test_schedule_notices_use_branded_email_layout_and_public_logo(self):
+        schedule = PayoutSchedule.get(self.ids["schedule"])
+        for notice, title in ((notify_schedule, "Pension payout scheduled"),
+                              (notify_payout_start, "Payout is starting")):
+            service = mock.Mock()
+            with self.app.test_request_context(base_url="https://kalinga.example.test"):
+                notice(schedule, ["person@example.test"], service)
+            html = service.send.call_args.args[2]
+            self.assertIn(
+                'src="https://kalinga.example.test/static/images/kalinga-logo.png"', html)
+            self.assertIn('alt="Kalinga logo"', html)
+            self.assertIn("<table role=\"presentation\"", html)
+            self.assertIn(f">{title}</h1>", html)
+            self.assertIn("Payout date", html)
+
     @mock.patch("routes.payouts.check_payout_date", return_value={"ok": True})
     @mock.patch("services.email.requests.post")
     def test_creating_a_schedule_emails_the_barangay_officials(self, post, _check):
